@@ -1,0 +1,7 @@
+rapidfuzz>=3.6.0
+lingua-language-detector>=2.0.2
+sentence-transformers>=3.0.0
+torch>=2.1.0
+transformers>=4.41.0
+huggingface-hub>=0.23.0
+pyinstaller>=6.6.0
