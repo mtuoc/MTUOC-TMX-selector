@@ -32,6 +32,9 @@ Si no vols instal·lar Python ni cap dependència, pots descarregar directament 
 
 ### 2. Guia d'ús pas a pas
 
+<img width="535" height="490" alt="image" src="https://github.com/user-attachments/assets/4af4d525-a410-4d19-a4fe-13d549bd7e1e" />
+
+
 1. **Selecció de fitxers (*1. File Selection*):**
    * **Project XLIFF File:** Selecciona el fitxer `.xliff` del teu projecte de traducció.
    * **Input TMX / TMX.GZ File:** Selecciona el fitxer TMX gegant (pot ser `.tmx` o `.tmx.gz`). En carregar-lo, el programa escanejarà automàticament els primers segments per detectar els codis de llengua disponibles.
@@ -122,6 +125,8 @@ If you do not want to install Python or its dependencies, you can download ready
 
 ### 2. Step-by-Step Usage Guide
 
+<img width="535" height="490" alt="image" src="https://github.com/user-attachments/assets/4af4d525-a410-4d19-a4fe-13d549bd7e1e" />
+
 1. **File Selection (*1. File Selection*):**
    * **Project XLIFF File:** Select your project's `.xliff` file.
    * **Input TMX / TMX.GZ File:** Select the large input TMX file (`.tmx` or `.tmx.gz`). The app will automatically scan the first entries to populate the available language codes.
@@ -211,6 +216,8 @@ Si no deseas instalar Python ni ninguna dependencia, puedes descargar directamen
 ---
 
 ### 2. Guía de uso paso a paso
+
+<img width="535" height="490" alt="image" src="https://github.com/user-attachments/assets/4af4d525-a410-4d19-a4fe-13d549bd7e1e" />
 
 1. **Selección de archivos (*1. File Selection*):**
    * **Project XLIFF File:** Selecciona el archivo `.xliff` de tu proyecto de traducción.
