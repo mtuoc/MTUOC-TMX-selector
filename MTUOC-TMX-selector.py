@@ -1,9 +1,35 @@
+import os
+import sys
+
+# Configura les rutes de Tcl/Tk quan s'executa des d'un executable de PyInstaller
+if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+    base_dir = sys._MEIPASS
+    for tcl_name in ("tcl8.6", "_tcl_data"):
+        tcl_path = os.path.join(base_dir, tcl_name)
+        if os.path.isdir(tcl_path):
+            os.environ["TCL_LIBRARY"] = tcl_path
+            break
+    for tk_name in ("tk8.6", "_tk_data"):
+        tk_path = os.path.join(base_dir, tk_name)
+        if os.path.isdir(tk_path):
+            os.environ["TK_LIBRARY"] = tk_path
+            break
+
+# Activa la consciència DPI a Windows abans de crear la finestra Tkinter
+if sys.platform == "win32":
+    try:
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
 import gzip
 import io
 import multiprocessing
-import os
 import re
-import sys
 import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -475,8 +501,9 @@ class MTUOCTMXSelectorApp:
         self.root = root
         self.root.title("MTUOC-TMX-selector")
         
-        self.root.geometry("960x850")
-        self.root.minsize(840, 730)
+        # Mida inicial i mínima adaptades a pantalles de portàtil amb escalat DPI
+        self.root.geometry("860x680")
+        self.root.minsize(680, 520)
         self.root.resizable(True, True)
         
         style = ttk.Style()
@@ -496,37 +523,47 @@ class MTUOCTMXSelectorApp:
         self._build_ui()
 
     def _build_ui(self):
-        main_frame = ttk.Frame(self.root, padding="18")
+        main_frame = ttk.Frame(self.root, padding="14")
         main_frame.pack(fill=tk.BOTH, expand=True)
 
+        # --- ACTION BUTTONS (Empaquetats PRIMER amb side=BOTTOM perquè NO desapareguin mai) ---
+        btn_frame = ttk.Frame(main_frame)
+        btn_frame.pack(side=tk.BOTTOM, fill=tk.X, pady=(8, 0))
+
+        self.start_btn = ttk.Button(btn_frame, text="Generate TMX Sub-memory", command=self._start_process)
+        self.start_btn.pack(side=tk.RIGHT, padx=(8, 0))
+
+        self.cancel_btn = ttk.Button(btn_frame, text="Stop", command=self._stop_process, state=tk.DISABLED)
+        self.cancel_btn.pack(side=tk.RIGHT)
+
         # --- SECTION 1: FILES ---
-        files_frame = ttk.LabelFrame(main_frame, text="1. File Selection", padding="12")
-        files_frame.pack(fill=tk.X, pady=(0, 10))
+        files_frame = ttk.LabelFrame(main_frame, text="1. File Selection", padding="10")
+        files_frame.pack(side=tk.TOP, fill=tk.X, pady=(0, 8))
         files_frame.columnconfigure(1, weight=1)
 
         # XLIFF
-        ttk.Label(files_frame, text="Project XLIFF File:").grid(row=0, column=0, sticky=tk.W, pady=5)
+        ttk.Label(files_frame, text="Project XLIFF File:").grid(row=0, column=0, sticky=tk.W, pady=4)
         self.xliff_var = tk.StringVar()
         ttk.Entry(files_frame, textvariable=self.xliff_var).grid(row=0, column=1, sticky=tk.EW, padx=8)
         ttk.Button(files_frame, text="Browse...", command=self._browse_xliff).grid(row=0, column=2)
 
         # Input TMX
-        ttk.Label(files_frame, text="Input TMX / TMX.GZ File:").grid(row=1, column=0, sticky=tk.W, pady=5)
+        ttk.Label(files_frame, text="Input TMX / TMX.GZ File:").grid(row=1, column=0, sticky=tk.W, pady=4)
         self.tmx_in_var = tk.StringVar()
         ttk.Entry(files_frame, textvariable=self.tmx_in_var).grid(row=1, column=1, sticky=tk.EW, padx=8)
         ttk.Button(files_frame, text="Browse...", command=self._browse_tmx_in).grid(row=1, column=2)
 
         # Output TMX
-        ttk.Label(files_frame, text="Output Sub-memory TMX:").grid(row=2, column=0, sticky=tk.W, pady=5)
+        ttk.Label(files_frame, text="Output Sub-memory TMX:").grid(row=2, column=0, sticky=tk.W, pady=4)
         self.tmx_out_var = tk.StringVar()
         ttk.Entry(files_frame, textvariable=self.tmx_out_var).grid(row=2, column=1, sticky=tk.EW, padx=8)
         ttk.Button(files_frame, text="Save As...", command=self._browse_tmx_out).grid(row=2, column=2)
 
         # --- SECTION 2: LANGUAGE CODES ---
-        lang_frame = ttk.LabelFrame(main_frame, text="2. Language Codes Configuration (xml:lang)", padding="12")
-        lang_frame.pack(fill=tk.X, pady=(0, 10))
+        lang_frame = ttk.LabelFrame(main_frame, text="2. Language Codes Configuration (xml:lang)", padding="10")
+        lang_frame.pack(side=tk.TOP, fill=tk.X, pady=(0, 8))
 
-        ttk.Label(lang_frame, text="Input Source Language (SL):").grid(row=0, column=0, sticky=tk.W, pady=5)
+        ttk.Label(lang_frame, text="Input Source Language (SL):").grid(row=0, column=0, sticky=tk.W, pady=4)
         self.sl_in_var = tk.StringVar()
         self.sl_in_combo = ttk.Combobox(lang_frame, textvariable=self.sl_in_var, width=16, state="readonly")
         self.sl_in_combo.grid(row=0, column=1, sticky=tk.W, padx=8)
@@ -538,7 +575,7 @@ class MTUOCTMXSelectorApp:
         self.sl_out_entry.grid(row=0, column=3, sticky=tk.W)
         self.sl_out_var.trace_add("write", lambda *_: self._refresh_lang_mapping_status())
 
-        ttk.Label(lang_frame, text="Input Target Language (TL):").grid(row=1, column=0, sticky=tk.W, pady=5)
+        ttk.Label(lang_frame, text="Input Target Language (TL):").grid(row=1, column=0, sticky=tk.W, pady=4)
         self.tl_in_var = tk.StringVar()
         self.tl_in_combo = ttk.Combobox(lang_frame, textvariable=self.tl_in_var, width=16, state="readonly")
         self.tl_in_combo.grid(row=1, column=1, sticky=tk.W, padx=8)
@@ -559,11 +596,11 @@ class MTUOCTMXSelectorApp:
         self.lang_status_lbl.grid(row=2, column=0, columnspan=4, sticky=tk.W, pady=(4, 0))
 
         # --- SECTION 3: MATCHING & QUALITY VALIDATION ---
-        sim_frame = ttk.LabelFrame(main_frame, text="3. Fuzzy Matching & Neural Quality Filters", padding="12")
-        sim_frame.pack(fill=tk.X, pady=(0, 10))
+        sim_frame = ttk.LabelFrame(main_frame, text="3. Fuzzy Matching & Neural Quality Filters", padding="10")
+        sim_frame.pack(side=tk.TOP, fill=tk.X, pady=(0, 8))
 
         # Row 0: Word similarity + length ratio
-        ttk.Label(sim_frame, text="Minimum Word Similarity (%):").grid(row=0, column=0, sticky=tk.W, pady=4)
+        ttk.Label(sim_frame, text="Minimum Word Similarity (%):").grid(row=0, column=0, sticky=tk.W, pady=3)
         self.sim_var = tk.DoubleVar(value=75.0)
         ttk.Spinbox(sim_frame, from_=1, to=100, increment=1, textvariable=self.sim_var, width=7).grid(row=0, column=1, sticky=tk.W, padx=8)
 
@@ -587,7 +624,7 @@ class MTUOCTMXSelectorApp:
             variable=self.lang_verify_var,
             state=tk.NORMAL if HAS_LINGUA else tk.DISABLED
         )
-        self.lang_verify_chk.grid(row=1, column=0, columnspan=2, sticky=tk.W, pady=4)
+        self.lang_verify_chk.grid(row=1, column=0, columnspan=2, sticky=tk.W, pady=3)
 
         ttk.Label(sim_frame, text="Min. Confidence (%):").grid(row=1, column=2, sticky=tk.W, padx=(10, 4))
         self.lang_conf_var = tk.DoubleVar(value=65.0)
@@ -626,7 +663,7 @@ class MTUOCTMXSelectorApp:
             variable=self.labse_verify_var,
             state=tk.NORMAL if HAS_LABSE else tk.DISABLED
         )
-        self.labse_verify_chk.grid(row=2, column=0, columnspan=2, sticky=tk.W, pady=4)
+        self.labse_verify_chk.grid(row=2, column=0, columnspan=2, sticky=tk.W, pady=3)
 
         ttk.Label(sim_frame, text="Min. LaBSE Similarity (%):").grid(row=2, column=2, sticky=tk.W, padx=(10, 4))
         self.labse_sim_var = tk.DoubleVar(value=70.0)
@@ -646,14 +683,14 @@ class MTUOCTMXSelectorApp:
             sim_frame,
             text="Show detailed language & LaBSE scores in UI log (also saved to _verification.log file)",
             variable=self.verbose_ui_var
-        ).grid(row=3, column=0, columnspan=6, sticky=tk.W, pady=(6, 0))
+        ).grid(row=3, column=0, columnspan=6, sticky=tk.W, pady=(4, 0))
 
-        # --- SECTION 4: PROGRESS & LOG ---
-        prog_frame = ttk.LabelFrame(main_frame, text="4. Extraction Progress", padding="12")
-        prog_frame.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
+        # --- SECTION 4: PROGRESS & LOG (Empaquetat AL FINAL amb expand=True) ---
+        prog_frame = ttk.LabelFrame(main_frame, text="4. Extraction Progress", padding="10")
+        prog_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         pb_row = ttk.Frame(prog_frame)
-        pb_row.pack(fill=tk.X, pady=(0, 8))
+        pb_row.pack(fill=tk.X, pady=(0, 6))
 
         self.progress_var = tk.DoubleVar(value=0.0)
         self.progress = ttk.Progressbar(pb_row, mode="determinate", maximum=100.0, variable=self.progress_var)
@@ -670,7 +707,7 @@ class MTUOCTMXSelectorApp:
 
         self.log_text = tk.Text(
             log_container,
-            height=9,
+            height=5,
             state=tk.DISABLED,
             bg="#f8f9fa",
             font=("Consolas", 9),
@@ -678,16 +715,6 @@ class MTUOCTMXSelectorApp:
         )
         self.log_text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scrollbar.config(command=self.log_text.yview)
-
-        # --- ACTION BUTTONS ---
-        btn_frame = ttk.Frame(main_frame)
-        btn_frame.pack(fill=tk.X)
-
-        self.start_btn = ttk.Button(btn_frame, text="Generate TMX Sub-memory", command=self._start_process)
-        self.start_btn.pack(side=tk.RIGHT, padx=(8, 0))
-
-        self.cancel_btn = ttk.Button(btn_frame, text="Stop", command=self._stop_process, state=tk.DISABLED)
-        self.cancel_btn.pack(side=tk.RIGHT)
 
     def _on_sl_in_selected(self, event=None):
         self.sl_out_var.set(self.sl_in_var.get())
@@ -1126,7 +1153,7 @@ class MTUOCTMXSelectorApp:
                     out_f.write('<!DOCTYPE tmx SYSTEM "tmx14.dtd">\n')
                     out_f.write('<tmx version="1.4">\n')
                     out_f.write(
-                        f'  <header creationtool="MTUOC-TMX-selector" creationtoolversion="1.3" '
+                        f'  <header creationtool="MTUOC-TMX-selector" creationtoolversion="1.4" '
                         f'segtype="sentence" o-tmf="UTF-8" adminlang="en" srclang="{escape(sl_out)}" datatype="PlainText"/>\n'
                     )
                     out_f.write('  <body>\n')

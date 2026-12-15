@@ -1,11 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
 import sys
-from PyInstaller.utils.hooks import collect_all, copy_metadata
+import tkinter as _tk
+from PyInstaller.utils.hooks import collect_all, copy_metadata, collect_submodules
 
 block_cipher = None
 
-# Recollim dades, binaris i hiddenimports de les biblioteques crítiques
 datas = []
 binaries = []
 hiddenimports = [
@@ -21,6 +21,8 @@ hiddenimports = [
     'lingua',
     'sentence_transformers',
     'torch',
+    'torch.kernels',
+    'kernels',
     'transformers',
     'huggingface_hub',
     'tokenizers',
@@ -31,7 +33,25 @@ hiddenimports = [
     'sklearn.neighbors._partition_nodes',
 ]
 
+# 1. Localitza i inclou explícitament les carpetes Tcl/Tk (evita "can't find usable init.tcl")
+try:
+    _root_tcl = _tk.Tcl()
+    _tcl_dir = _root_tcl.eval('info library')
+    _tk_ver = _root_tcl.eval('info tclversion')
+    _tk_dir = os.path.join(os.path.dirname(_tcl_dir), 'tk' + _tk_ver)
+
+    if os.path.isdir(_tcl_dir):
+        datas.append((_tcl_dir, os.path.basename(_tcl_dir)))
+    if os.path.isdir(_tk_dir):
+        datas.append((_tk_dir, os.path.basename(_tk_dir)))
+except Exception:
+    pass
+
+# 2. Recollim dades, binaris i submòduls de les biblioteques crítiques
 packages_to_collect = [
+    'kernels',
+    'torch',
+    'scipy',
     'lingua',
     'sentence_transformers',
     'transformers',
@@ -49,8 +69,14 @@ for pkg in packages_to_collect:
     except Exception:
         pass
 
-# Metadades requerides per transformers / sentence-transformers en temps d'execució
+try:
+    hiddenimports += collect_submodules('torch.kernels')
+except Exception:
+    pass
+
+# 3. Metadades requerides en temps d'execució
 metadata_packages = [
+    'kernels',
     'torch',
     'transformers',
     'sentence-transformers',
@@ -63,6 +89,7 @@ metadata_packages = [
     'packaging',
     'filelock',
     'numpy',
+    'scipy',
 ]
 
 for meta_pkg in metadata_packages:
@@ -71,10 +98,14 @@ for meta_pkg in metadata_packages:
     except Exception:
         pass
 
-# Opcional: si tens una carpeta local 'LaBSE' amb el model descarregat al costat del .spec,
-# s'inclourà automàticament dins del paquet perquè funcioni 100% offline.
+# 4. Opcional: si tens una carpeta local 'LaBSE' al costat del .spec, s'inclou per a ús offline
 if os.path.isdir('LaBSE'):
     datas.append(('LaBSE', 'LaBSE'))
+
+# Dedupliquem entrades per evitar còpies innecessàries
+datas = list(dict.fromkeys(datas))
+binaries = list(dict.fromkeys(binaries))
+hiddenimports = list(dict.fromkeys(hiddenimports))
 
 a = Analysis(
     ['MTUOC-TMX-selector.py'],
@@ -100,8 +131,6 @@ a = Analysis(
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
-# Recomanat: format --onedir (COLLECT) perquè PyTorch + LaBSE arrenquin a l'instant
-# sense haver de descomprimir gigabytes a TEMP cada vegada que s'obre el programa.
 exe = EXE(
     pyz,
     a.scripts,
@@ -111,8 +140,8 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=False,  # UPX pot corrompre DLLs/dylibs de PyTorch a Windows i macOS
-    console=False,  # Mode finestra sense terminal
+    upx=False,
+    console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
@@ -131,7 +160,6 @@ coll = COLLECT(
     name='MTUOC-TMX-selector',
 )
 
-# Genera el paquet natiu .app automàticament quan s'executa a macOS
 if sys.platform == 'darwin':
     app = BUNDLE(
         coll,
